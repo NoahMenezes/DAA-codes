@@ -1,54 +1,100 @@
-
 INF = float('inf')
 
-G = {
-    1:{2:1, 3:8, 4:6}, 2:{5:1, 6:14, 7:14},
-    3:{5:8, 6:11, 7:3}, 4:{5:10, 7:4},
-    5:{8:13, 9:10, 10:4}, 6:{8:7, 9:8, 10:10},
-    7:{9:10, 10:12}, 8:{11:13, 12:4, 13:2},
-    9:{11:3, 12:3, 13:8}, 10:{11:8, 12:4, 13:5},
-    11:{14:8}, 12:{14:4}, 13:{14:7}, 14:{}
-}
+cost_matrix = [
+    [INF,  11,   1,   4,   1, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF],
+    [INF, INF, INF, INF, INF,  11,   4,   5,   3, INF, INF, INF, INF, INF, INF],
+    [INF, INF, INF, INF, INF,  12,  13,   5,   1, INF, INF, INF, INF, INF, INF],
+    [INF, INF, INF, INF, INF, INF,  15,  INF, 12, INF, INF, INF, INF, INF, INF], 
+    [INF, INF, INF, INF, INF,  10,  11,  12,  14, INF, INF, INF, INF, INF, INF], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF,  13,  10,   6,  11,   9, INF], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF,   1,  14,   7, INF,  14, INF], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF,   3,  12,  11,  13, INF, INF], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF,   8,  12,   6, INF,   2, INF], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF,   8], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF,   8], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF,  11], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF,   1], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF,   6], 
+    [INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF, INF], 
+]
 
-stage = {1:1, 2:2, 3:2, 4:2, 5:3, 6:3, 7:3,
-         8:4, 9:4, 10:4, 11:5, 12:5, 13:5, 14:6}
+stage = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 5]
+n = len(cost_matrix)
 
-def fgraph():
-    cost, d = {i: INF for i in G}, {}
-    cost[14] = 0
+def print_matrix(mat):
+    print("     " + "".join(f"{j+1:<4}" for j in range(n)))
+    print("    " + "_" * (4 * n))
+    for i in range(n):
+        row_str = f"{i+1:<3}| "
+        for j in range(n):
+            val = str(mat[i][j]) if mat[i][j] != INF else ""
+            row_str += f"{val:<4}"
+        print(row_str)
+    print()
 
-    for v in range(13, 0, -1):
-        cost[v], d[v] = min((w + cost[u], u) for u, w in G[v].items())
-        print(f"Cost({v}, Stage {stage[v]}) = {int(cost[v])}, d = {d[v]}")
+def fgraph(mat):
+    fcost = [INF] * n
+    d = [-1] * n
+    fcost[n - 1] = 0
 
-    path = [1]
-    while path[-1] != 14:
+    print("FORWARD GRAPH (FGraph):")
+    print(f"cost({stage[n-1]}, {n}) = 0\n")
+
+    for st in range(4, 0, -1):
+        for v in range(n):
+            if stage[v] == st:
+                choices = []
+                for u in range(n):
+                    if mat[v][u] != INF:
+                        w = mat[v][u]
+                        choices.append(f"{w}+{int(fcost[u])}")
+                        if w + fcost[u] < fcost[v]:
+                            fcost[v] = w + fcost[u]
+                            d[v] = u
+                expr = ", ".join(choices)
+                print(f"cost({st}, {v+1}) = min{{{expr}}} = {int(fcost[v])}   |   d({st}, {v+1}) = {d[v]+1}")
+        print()
+
+    path = [0]
+    while path[-1] != n - 1:
         path.append(d[path[-1]])
 
-    print("Path =", " -> ".join(map(str, path)))
-    print("Mincost =", cost[1])
+    weights = [mat[path[i]][path[i + 1]] for i in range(len(path) - 1)]
+    print("Path =", " -> ".join(str(x + 1) for x in path))
+    print(f"Mincost = {' + '.join(map(str, weights))} = {int(fcost[0])}\n")
 
+def bgraph(mat):
+    bcost = [INF] * n
+    d = [-1] * n
+    bcost[0] = 0
 
-def bgraph():
-    cost, d = {i: INF for i in G}, {}
-    cost[1] = 0
+    print("BACKWARD GRAPH (BGraph):")
+    print(f"bcost({stage[0]}, 1) = 0\n")
 
-    for v in range(2, 15):
-        edges = [(cost[u] + w, u) for u in G if v in G[u] for w in [G[u][v]]]
-        if edges:
-            cost[v], d[v] = min(edges)
-            print(f"Cost({v}, Stage {stage[v]}) = {int(cost[v])}, d = {d[v]}")
+    for st in range(2, 6):
+        for v in range(n):
+            if stage[v] == st:
+                choices = []
+                for u in range(n):
+                    if mat[u][v] != INF:
+                        w = mat[u][v]
+                        choices.append(f"{int(bcost[u])}+{w}")
+                        if bcost[u] + w < bcost[v]:
+                            bcost[v] = bcost[u] + w
+                            d[v] = u
+                expr = ", ".join(choices)
+                print(f"bcost({st}, {v+1}) = min{{{expr}}} = {int(bcost[v])}   |   d({st}, {v+1}) = {d[v]+1}")
+        print()
 
-    path = [14]
-    while path[-1] != 1:
+    path = [n - 1]
+    while path[-1] != 0:
         path.append(d[path[-1]])
-
     path.reverse()
-    print("Path =", " -> ".join(map(str, path)))
-    print("Mincost =", cost[14])
 
+    weights = [mat[path[i]][path[i + 1]] for i in range(len(path) - 1)]
+    print("Path =", " -> ".join(str(x + 1) for x in path))
+    print(f"Mincost = {' + '.join(map(str, weights))} = {int(bcost[n - 1])}")
 
-print("FORWARD GRAPH")
-fgraph()
-print("\nBACKWARD GRAPH")
-bgraph()
+print_matrix(cost_matrix)
+fgraph(cost_matrix)
+bgraph(cost_matrix)
