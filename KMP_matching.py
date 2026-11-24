@@ -97,3 +97,6 @@ print("Text (T)   :", T_bm)
 print("Pattern (P):", P_bm)
 res_bm = BMMatch(T_bm, P_bm)
 print("BM Result  :", f"Pattern found at starting index {res_bm}" if isinstance(res_bm, int) else res_bm)
+
+
+

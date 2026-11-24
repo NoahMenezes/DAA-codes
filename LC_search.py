@@ -1,127 +1,159 @@
-
 import heapq
+import matplotlib.pyplot as plt
+import networkx as nx
 
-class Node:
-    def __init__(self, parent, level, cp, cw, cost, tag, node_id):
-        self.parent = parent
-        self.level = level
-        self.cp = cp
-        self.cw = cw
-        self.cost = cost
-        self.tag = tag
-        self.node_id = node_id
-
-    def __lt__(self, other):
-        return self.cost < other.cost
-
-
-def UBound(cp, cw, k, m, w, p):
-    b = cp
-    c = cw
-    for i in range(k, len(w)):
-        if c + w[i] <= m:
-            c += w[i]
-            b -= p[i]
-    return b
-
-
-def Bound(cp, cw, k, m, w, p):
-    b = cp
-    c = cw
-    for i in range(k, len(w)):
-        c += w[i]
-        if c < m:
-            b -= p[i]
-        else:
-            return b - (1 - (c - m) / w[i]) * p[i]
-    return b
-
-
-def LCSearch(w, p, m):
+def solve_knapsack_lcbb():
+    # Inputs exactly as provided in the image
+    w = [2, 4, 3, 5, 8, 7]
+    p = [22, 37, 24, 31, 48, 32]
+    m = 11
     n = len(w)
-    items = sorted(zip(w, p, range(n)), key=lambda x: x[1] / x[0], reverse=True)
-    w_s = [item[0] for item in items]
-    p_s = [item[1] for item in items]
 
-    root_cost = Bound(0, 0, 0, m, w_s, p_s)
-    upper = UBound(0, 0, 0, m, w_s, p_s)
-    E = Node(None, 0, 0, 0, root_cost, 0, 1)
+    # Graph Setup
+    G = nx.DiGraph()
+    edge_labels = {}
+    node_bounds = {}
+    node_counter = [0]
+    
+    def get_id():
+        node_counter[0] += 1
+        return node_counter[0]
+        
+    def fmt(val):
+        if val == float('inf'): return "INF"
+        return int(val) if val == int(val) else round(val, 2)
+        
+    def get_bounds(cw, cp, k):
+        # Infeasible node
+        if cw > m: 
+            return float('inf'), float('inf')
+        
+        # Calculate u (Integer bound) -> Stops packing if item doesn't fit, but checks rest
+        c_u = cw; u = cp
+        for i in range(k, n):
+            if c_u + w[i] <= m:
+                c_u += w[i]
+                u += p[i]
+                
+        # Calculate c_hat (Fractional bound) -> Takes fraction of first item that doesn't fit
+        c_f = cw; c_hat = cp
+        for i in range(k, n):
+            if c_f + w[i] <= m:
+                c_f += w[i]
+                c_hat += p[i]
+            else:
+                c_hat += p[i] * ((m - c_f) / w[i])
+                break
+                
+        return -c_hat, -u
 
-    live_nodes = []
-    best_node = None
-    total_nodes = 1
-
-    print(f"Node 1 (Root) -> c-cap = {root_cost:.3f}, u-cap = {upper}")
-
-    while True:
-        k = E.level
+    global_U = float('inf')
+    pq = []
+    best_path = None
+    
+    # Generate Root Node (Node 1)
+    r_c_hat, r_u = get_bounds(0, 0, 0)
+    root_id = get_id()
+    global_U = min(global_U, r_u)
+    
+    G.add_node(root_id, type='normal')
+    node_bounds[root_id] = f"{fmt(r_c_hat)}\n{fmt(r_u)}"
+    # Priority Queue stores: (c_hat, node_id, level, current_profit, current_weight, path_vector)
+    heapq.heappush(pq, (r_c_hat, root_id, 0, 0, 0, []))
+    
+    # LC Search Loop
+    while pq:
+        c_hat, c_id, k, cp, cw, path = heapq.heappop(pq)
+        
+        # Solution leaf found
         if k == n:
-            if E.cp <= upper:
-                upper = E.cp
-                best_node = E
-                print(f"--> Answer Node Reached at Node {E.node_id} | Optimal Profit = {-upper}")
+            if c_hat == global_U and best_path is None:
+                best_path = path
+                G.nodes[c_id]['type'] = 'solution'
+            continue
+            
+        # Left Child (x_k = 1)
+        cw_left, cp_left = cw + w[k], cp + p[k]
+        path_left = path + [1]
+        l_c_hat, l_u = get_bounds(cw_left, cp_left, k + 1)
+        l_id = get_id()
+        G.add_edge(c_id, l_id)
+        edge_labels[(c_id, l_id)] = f"x_{k+1}=1"
+        
+        if l_c_hat == float('inf'):
+            G.nodes[l_id]['type'] = 'inf'
+            node_bounds[l_id] = "INF"
         else:
-            # Left Child (x[k+1] = 1)
-            total_nodes += 1
-            if E.cw + w_s[k] <= m:
-                cp_l = E.cp - p_s[k]
-                cw_l = E.cw + w_s[k]
-                c_l = Bound(cp_l, cw_l, k + 1, m, w_s, p_s)
-                u_l = UBound(cp_l, cw_l, k + 1, m, w_s, p_s)
-                if u_l < upper:
-                    upper = u_l
-
-                if c_l <= upper:
-                    left = Node(E, k + 1, cp_l, cw_l, c_l, 1, total_nodes)
-                    heapq.heappush(live_nodes, left)
-                    print(f"Node {total_nodes} (x{items[k][2]+1}=1) -> LIVE   | c-cap = {c_l:.3f}, u-cap = {u_l}")
-                else:
-                    print(f"Node {total_nodes} (x{items[k][2]+1}=1) -> PRUNED | c-cap = {c_l:.3f} > U = {upper}")
+            global_U = min(global_U, l_u)
+            if l_c_hat > global_U:
+                G.nodes[l_id]['type'] = 'killed'
+                node_bounds[l_id] = f"{fmt(l_c_hat)}\n{fmt(l_u)}\nKill"
             else:
-                print(f"Node {total_nodes} (x{items[k][2]+1}=1) -> PRUNED | u-cap = INF (Weight {E.cw + w_s[k]} > {m})")
-
-            # Right Child (x[k+1] = 0)
-            total_nodes += 1
-            c_r = Bound(E.cp, E.cw, k + 1, m, w_s, p_s)
-            u_r = UBound(E.cp, E.cw, k + 1, m, w_s, p_s)
-            if u_r < upper:
-                upper = u_r
-
-            if c_r <= upper:
-                right = Node(E, k + 1, E.cp, E.cw, c_r, 0, total_nodes)
-                heapq.heappush(live_nodes, right)
-                print(f"Node {total_nodes} (x{items[k][2]+1}=0) -> LIVE   | c-cap = {c_r:.3f}, u-cap = {u_r}")
+                G.nodes[l_id]['type'] = 'normal'
+                node_bounds[l_id] = f"{fmt(l_c_hat)}\n{fmt(l_u)}"
+                heapq.heappush(pq, (l_c_hat, l_id, k + 1, cp_left, cw_left, path_left))
+                
+        # Right Child (x_k = 0)
+        cw_right, cp_right = cw, cp
+        path_right = path + [0]
+        r_c_hat, r_u = get_bounds(cw_right, cp_right, k + 1)
+        r_id = get_id()
+        G.add_edge(c_id, r_id)
+        edge_labels[(c_id, r_id)] = f"x_{k+1}=0"
+        
+        if r_c_hat == float('inf'):
+            G.nodes[r_id]['type'] = 'inf'
+            node_bounds[r_id] = "INF"
+        else:
+            global_U = min(global_U, r_u)
+            if r_c_hat > global_U:
+                G.nodes[r_id]['type'] = 'killed'
+                node_bounds[r_id] = f"{fmt(r_c_hat)}\n{fmt(r_u)}\nKill"
             else:
-                print(f"Node {total_nodes} (x{items[k][2]+1}=0) -> PRUNED | c-cap = {c_r:.3f} > U = {upper}")
+                G.nodes[r_id]['type'] = 'normal'
+                node_bounds[r_id] = f"{fmt(r_c_hat)}\n{fmt(r_u)}"
+                heapq.heappush(pq, (r_c_hat, r_id, k + 1, cp_right, cw_right, path_right))
 
-        if not live_nodes:
-            break
+    # --- Terminal Output ---
+    final_weight = sum(w[i] for i in range(n) if best_path[i] == 1)
+    final_profit = sum(p[i] for i in range(n) if best_path[i] == 1)
+    
+    # Format the solution vector as x1 = 1, x2 = 0, etc.
+    sol_vector_str = ", ".join(f"x{i+1} = {val}" for i, val in enumerate(best_path))
+    
+    print(f"Solution vector: {sol_vector_str}")
+    print(f"Total weight \nW = {'+'.join([str(w[i]) for i in range(n) if best_path[i] == 1])} = {final_weight}")
+    print(f"Total profit / Maximum profit \nP = {'+'.join([str(p[i]) for i in range(n) if best_path[i] == 1])} = {final_profit}")
 
-        E = heapq.heappop(live_nodes)
-        if E.cost > upper:
-            print(f"Node {E.node_id} popped -> PRUNED | c-cap = {E.cost:.3f} > U = {upper}")
-            break
-        if best_node is not None and E.cost >= upper:
-            print(f"Remaining Live Node {E.node_id} (c-cap = {E.cost:.3f}) killed by U = {upper}")
-            break
+    # --- Matplotlib Tree Visualization ---
+    pos = {}
+    def assign_pos(node, x_c, y_c, x_off):
+        pos[node] = (x_c, y_c)
+        ch = sorted(list(G.successors(node)), key=lambda c: edge_labels[(node, c)], reverse=True)
+        if len(ch) == 1: 
+            assign_pos(ch[0], x_c, y_c - 1, x_off / 1.5)
+        elif len(ch) >= 2:
+            assign_pos(ch[0], x_c - x_off, y_c - 1, x_off / 1.8)
+            assign_pos(ch[1], x_c + x_off, y_c - 1, x_off / 1.8)
+            
+    assign_pos(1, 0, 0, 8)
+    
+    plt.figure(figsize=(16, 12))
+    nx.draw_networkx_edges(G, pos, arrows=False, edge_color='gray')
+    nx.draw_networkx_edge_labels(G, pos, edge_labels=edge_labels, font_size=9, bbox=dict(alpha=0, edgecolor='none'))
+    
+    # Draw Nodes with IDs
+    nx.draw_networkx_nodes(G, pos, node_size=700, node_color='white', edgecolors='black')
+    nx.draw_networkx_labels(G, pos, font_size=11, font_weight="bold")
+    
+    # Draw Bound texts (c_hat and u) offset outside to the top-right of each node (matching notes)
+    pos_bounds = {node: (coords[0] + 0.5, coords[1] + 0.3) for node, coords in pos.items()}
+    nx.draw_networkx_labels(G, pos_bounds, labels=node_bounds, font_size=9, font_color="darkred")
 
-    x = [0] * n
-    curr = best_node
-    while curr.parent is not None:
-        orig_index = items[curr.level - 1][2]
-        x[orig_index] = curr.tag
-        curr = curr.parent
+    plt.title("0/1 Knapsack - LC Branch & Bound State Space Tree", fontsize=16, pad=20)
+    plt.axis('off')
+    plt.tight_layout()
+    plt.show()
 
-    print("Final Solution Vector x :", tuple(x))
-    print("Maximum Profit          :", -upper)
-    print("Total Weight Used       :", best_node.cw, "/", m)
-    print("Total Nodes Generated   :", total_nodes)
-
-
-profit = [44, 41, 37, 9, 31, 18]
-weight = [3, 4, 5, 2, 8, 7]
-capacity = 15
-
-LCSearch(weight, profit, capacity)
-
-
+if __name__ == "__main__":
+    solve_knapsack_lcbb()
