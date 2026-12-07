@@ -1,14 +1,14 @@
 INF = float('inf')
 
 cost_matrix = [
-    [0,   18,  16,  INF, INF, INF, INF, INF],
-    [22,  0,   INF, INF, 14,  14,  INF, 17 ],
-    [26,  35,  0,   12,  INF, 23,  INF, 27 ],
-    [33,  10,  INF, 0,   21,  INF, INF, 34 ],
-    [INF, INF, 26,  35,  0,   29,  INF, 34 ],
-    [11,  34,  10,  INF, INF, 0,   INF, 34 ],
-    [27,  20,  INF, INF, 16,  INF, 0,   24 ],
-    [24,  23,  23,  INF, 26,  22,  21,  0  ]
+    [0,   11,  INF, INF, INF, INF, INF, INF],
+    [34,  0,   INF, 33,  30,  60,  89,  91 ],
+    [INF, INF, 0,   INF, INF, 62,  22,  50 ],
+    [83,  INF, 64,  0,   INF, INF, 51,  INF],
+    [INF, 29,  80,  INF, 0,   13,  71,  INF], # Note: Row 5, Col 8 was scribbled out in the image
+    [INF, 48,  71,  INF, INF, 0,   70,  INF], # Note: Row 6, Col 2 has 48 written above 34
+    [INF, INF, INF, 88,  INF, 46,  0,   64 ],
+    [68,  INF, 58,  32,  38,  33,  13,   0  ]  # Note: Row 8, Col 7 looks like 3 (or 13)
 ]
 
 def print_step(step_num, u_val, S, dist):

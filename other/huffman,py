@@ -1,0 +1,153 @@
+import heapq
+import itertools
+import networkx as nx
+import matplotlib.pyplot as plt
+
+
+def huffman(x):
+    if not x:
+        print("Empty string.")
+        return None, {}, {}
+
+    freq = {}
+    for ch in x:
+        freq[ch] = freq.get(ch, 0) + 1
+
+    Q = []
+    order = itertools.count()
+    for ch, f in freq.items():
+        node = {
+            "char": ch,
+            "freq": f,
+            "left": None,
+            "right": None,
+        }
+        heapq.heappush(Q, (f, next(order), node))
+
+    while len(Q) > 1:
+        f1, _, T1 = heapq.heappop(Q)
+        f2, _, T2 = heapq.heappop(Q)
+        T = {
+            "char": None,
+            "freq": f1 + f2,
+            "left": T1,
+            "right": T2,
+        }
+        heapq.heappush(Q, (f1 + f2, next(order), T))
+
+    root = heapq.heappop(Q)[2]
+    codes = {}
+
+    def generate_codes(node, code):
+        if node["left"] is None and node["right"] is None:
+            codes[node["char"]] = code if code else "0"
+            return
+        generate_codes(node["left"], code + "0")
+        generate_codes(node["right"], code + "1")
+
+    generate_codes(root, "")
+    return root, codes, freq
+
+
+def decode(bits, root):
+    if root is None:
+        return ""
+    if root["left"] is None and root["right"] is None:
+        return root["char"] * len(bits)
+    out = []
+    cur = root
+    for b in bits:
+        cur = cur["left"] if b == "0" else cur["right"]
+        if cur["left"] is None and cur["right"] is None:
+            out.append(cur["char"])
+            cur = root
+    return "".join(out)
+
+
+def _format_char(ch):
+    if ch == " ":
+        return "sp"
+    if ch in ("\n", "\t", "\r"):
+        return repr(ch)[1:-1]
+    return ch
+
+
+def plot_huffman_tree(root):
+    G = nx.DiGraph()
+    labels, edge_labels, leaf_nodes, internal_nodes = {}, {}, [], []
+
+    def build_graph(node):
+        nid = len(G)
+        G.add_node(nid)
+        if node["left"] is None and node["right"] is None:
+            labels[nid] = f"{_format_char(node['char'])}\n({node['freq']})"
+            leaf_nodes.append(nid)
+        else:
+            labels[nid] = str(node["freq"])
+            internal_nodes.append(nid)
+            if node["left"] is not None:
+                lc = build_graph(node["left"])
+                G.add_edge(nid, lc)
+                edge_labels[(nid, lc)] = "0"
+            if node["right"] is not None:
+                rc = build_graph(node["right"])
+                G.add_edge(nid, rc)
+                edge_labels[(nid, rc)] = "1"
+        return nid
+
+    build_graph(root)
+
+    pos, leaf = {}, [0]
+
+    def place(v, depth):
+        kids = list(G.successors(v))
+        for c in kids:
+            place(c, depth + 1)
+        if kids:
+            pos[v] = (
+                sum(pos[c][0] for c in kids) / len(kids),
+                -depth * 2,
+            )
+        else:
+            pos[v] = (leaf[0] * 3, -depth * 2)
+            leaf[0] += 1
+
+    place(0, 0)
+
+    plt.figure(figsize=(max(12, leaf[0] * 2), 8))
+    nx.draw_networkx_edges(G, pos, arrows=False, edge_color="gray")
+    if internal_nodes:
+        nx.draw_networkx_nodes(
+            G, pos, nodelist=internal_nodes, node_shape="o",
+            node_size=900, node_color="lightblue", edgecolors="black"
+        )
+    if leaf_nodes:
+        nx.draw_networkx_nodes(
+            G, pos, nodelist=leaf_nodes, node_shape="s",
+            node_size=900, node_color="white", edgecolors="black"
+        )
+    nx.draw_networkx_labels(G, pos, labels=labels, font_size=8)
+    if edge_labels:
+        nx.draw_networkx_edge_labels(
+            G, pos, edge_labels=edge_labels, font_size=8, rotate=False,
+            bbox=dict(facecolor="white", edgecolor="gray", boxstyle="round,pad=0.2")
+        )
+    plt.title("Huffman Coding Tree")
+    plt.axis("off")
+    plt.show()
+
+
+if __name__ == "__main__":
+    text = input("Enter string: ")
+    root, codes, freq = huffman(text)
+    if root is not None:
+        print("\nCharacter Frequencies & Huffman Codes:")
+        for ch in sorted(codes, key=lambda c: (len(codes[c]), codes[c], c)):
+            print(f"  {_format_char(ch):<4} freq={freq[ch]:<4} code={codes[ch]}")
+
+        encoded = "".join(codes[ch] for ch in text)
+        decoded = decode(encoded, root)
+        print(f"\nEncoded : {encoded}")
+        print(f"Decoded : {decoded}")
+        print(f"ASCII bits: {8 * len(text)}, Huffman bits: {len(encoded)}")
+        plot_huffman_tree(root)

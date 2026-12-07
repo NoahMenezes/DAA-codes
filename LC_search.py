@@ -4,9 +4,9 @@ import networkx as nx
 
 def solve_knapsack_lcbb():
     # Inputs exactly as provided in the image
-    w = [2, 4, 3, 5, 8, 7]
-    p = [22, 37, 24, 31, 48, 32]
-    m = 11
+    w = [3,4,5,2,8,7]
+    p = [44,41,37,9,31,8]
+    m = 15
     n = len(w)
 
     # Graph Setup
